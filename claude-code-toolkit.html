@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Toolkit — Extending Claude Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Work+Sans:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f1419;
+  --bg-card: #161b22;
+  --bg-elevated: #1c2330;
+  --bg-hover: #21293a;
+  --border: #2d3748;
+  --border-bright: #4a5568;
+  --text: #e2e8f0;
+  --text-muted: #8b9ab5;
+  --text-dim: #5a6a85;
+  --cyan: #00d4aa;
+  --cyan-glow: rgba(0,212,170,0.15);
+  --orange: #ff6b35;
+  --orange-glow: rgba(255,107,53,0.12);
+  --blue: #4ecdc4;
+  --blue-glow: rgba(78,205,196,0.12);
+  --purple: #a78bfa;
+  --purple-glow: rgba(167,139,250,0.12);
+  --yellow: #fbbf24;
+  --yellow-glow: rgba(251,191,36,0.12);
+  --pink: #f472b6;
+  --pink-glow: rgba(244,114,182,0.12);
+  --red: #f87171;
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'Work Sans', -apple-system, sans-serif;
+  --font-mono: 'Fira Code', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:16px;scroll-behavior:smooth;}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);line-height:1.7;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* UTILITIES */
+.container{max-width:960px;margin:0 auto;padding:0 2rem;}
+.wide{max-width:1200px;margin:0 auto;padding:0 2rem;}
+
+/* REVEAL */
+.rv{opacity:0;transform:translateY(20px);transition:opacity .6s cubic-bezier(.22,1,.36,1),transform .6s cubic-bezier(.22,1,.36,1);}
+.rv.vis{opacity:1;transform:translateY(0);}
+
+/* NAV */
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(15,20,25,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);}
+.nav-inner{max-width:1200px;margin:0 auto;padding:.6rem 2rem;display:flex;align-items:center;justify-content:space-between;}
+.nav-brand{font-family:var(--font-display);font-weight:700;font-size:.82rem;letter-spacing:.08em;color:var(--cyan);}
+.nav-links{display:flex;gap:1.2rem;list-style:none;flex-wrap:wrap;}
+.nav-links a{font-family:var(--font-display);font-size:.68rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);text-decoration:none;transition:color .2s;}
+.nav-links a:hover{color:var(--cyan);}
+@media(max-width:800px){.nav-links{display:none;}}
+
+/* HERO */
+.hero{min-height:92vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:6rem 2rem 4rem;position:relative;overflow:hidden;}
+.hero::before{content:'';position:absolute;top:15%;left:50%;transform:translateX(-50%);width:700px;height:700px;background:radial-gradient(circle,rgba(0,212,170,.06) 0%,transparent 60%);border-radius:50%;pointer-events:none;}
+.hero-tag{font-family:var(--font-display);font-size:.72rem;font-weight:700;letter-spacing:.25em;text-transform:uppercase;color:var(--cyan);margin-bottom:1.5rem;display:inline-flex;align-items:center;gap:.6rem;}
+.hero-tag::before,.hero-tag::after{content:'';width:30px;height:1px;background:var(--cyan);opacity:.4;}
+.hero h1{font-family:var(--font-display);font-size:clamp(2.4rem,5.5vw,4rem);font-weight:800;line-height:1.1;letter-spacing:-.03em;margin-bottom:1.25rem;}
+.hero h1 .accent{color:var(--cyan);}
+.hero-sub{font-size:1.05rem;color:var(--text-muted);max-width:560px;margin:0 auto 2.5rem;font-weight:300;line-height:1.8;}
+.hero-meta{font-family:var(--font-display);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);}
+
+/* FEATURE MAP */
+.fmap{padding:4rem 0;border-top:1px solid var(--border);}
+.fmap-label{font-family:var(--font-display);font-size:.68rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--orange);margin-bottom:1.5rem;text-align:center;}
+.fmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;max-width:900px;margin:0 auto;}
+.fmap-item{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:1.25rem;text-align:center;cursor:default;transition:transform .2s,border-color .2s,box-shadow .2s;}
+.fmap-item:hover{transform:translateY(-3px);border-color:var(--border-bright);box-shadow:0 8px 30px rgba(0,0,0,.4);}
+.fmap-icon{font-size:1.5rem;margin-bottom:.6rem;}
+.fmap-name{font-family:var(--font-display);font-size:.82rem;font-weight:700;margin-bottom:.25rem;}
+.fmap-desc{font-size:.72rem;color:var(--text-muted);line-height:1.5;}
+
+/* SECTION */
+.section{padding:4.5rem 0;border-top:1px solid var(--border);}
+.stag{font-family:var(--font-display);font-size:.65rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;margin-bottom:.75rem;display:flex;align-items:center;gap:.75rem;}
+.stag::after{content:'';flex:1;height:1px;background:var(--border);}
+.section h2{font-family:var(--font-display);font-size:clamp(1.6rem,3vw,2.2rem);font-weight:800;line-height:1.2;margin-bottom:.6rem;letter-spacing:-.02em;}
+.section-lead{font-size:.95rem;color:var(--text-muted);margin-bottom:2rem;max-width:600px;font-weight:300;line-height:1.8;}
+
+/* CONTENT */
+.content p{margin-bottom:1rem;line-height:1.7;}
+.content ul,.content ol{margin-bottom:1rem;padding-left:1.25rem;}
+.content li{margin-bottom:.4rem;line-height:1.7;}
+.content li::marker{color:var(--text-dim);}
+.content strong{font-weight:600;color:var(--text);}
+.content h3{font-family:var(--font-display);font-size:1.1rem;font-weight:700;margin:2rem 0 .75rem;}
+
+/* CODE */
+code{font-family:var(--font-mono);font-size:.82em;background:var(--bg-elevated);padding:.15em .4em;border-radius:3px;color:var(--cyan);}
+.codeblock{background:var(--bg-elevated);border:1px solid var(--border);padding:1.25rem 1.5rem;border-radius:6px;margin:1.25rem 0;overflow-x:auto;font-family:var(--font-mono);font-size:.78rem;line-height:1.7;color:var(--text-muted);position:relative;}
+.codeblock::before{content:attr(data-label);position:absolute;top:.4rem;right:.75rem;font-family:var(--font-display);font-size:.58rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);}
+.codeblock .kw{color:var(--orange);}
+.codeblock .str{color:var(--cyan);}
+.codeblock .cmt{color:var(--text-dim);}
+.codeblock .flag{color:var(--blue);}
+
+/* CALLOUT */
+.callout{padding:1.2rem 1.4rem;border-radius:6px;margin:1.5rem 0;border-left:3px solid;}
+.callout-label{font-family:var(--font-display);font-size:.62rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;margin-bottom:.35rem;}
+.callout p{font-size:.9rem;line-height:1.7;}
+.callout-pm{background:var(--orange-glow);border-color:var(--orange);}
+.callout-pm .callout-label{color:var(--orange);}
+.callout-pm p{color:#e0a080;}
+.callout-tip{background:var(--cyan-glow);border-color:var(--cyan);}
+.callout-tip .callout-label{color:var(--cyan);}
+.callout-tip p{color:#80d4c0;}
+.callout-warn{background:var(--yellow-glow);border-color:var(--yellow);}
+.callout-warn .callout-label{color:var(--yellow);}
+.callout-warn p{color:#d4b060;}
+
+/* COMPARISON TABLE */
+.ctable{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:.85rem;}
+.ctable thead th{font-family:var(--font-display);font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;padding:.6rem .8rem;text-align:left;border-bottom:2px solid var(--cyan);color:var(--text-muted);}
+.ctable tbody td{padding:.65rem .8rem;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.6;}
+.ctable tbody tr:hover{background:var(--bg-hover);}
+
+/* CARD GRID */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1.5rem 0;}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:1.4rem;transition:transform .2s,box-shadow .2s,border-color .2s;}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.4);border-color:var(--border-bright);}
+.card-icon{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.9rem;font-weight:700;margin-bottom:.75rem;}
+.card h4{font-family:var(--font-display);font-size:.95rem;font-weight:700;margin-bottom:.3rem;}
+.card p{font-size:.8rem;color:var(--text-muted);line-height:1.6;}
+
+/* DECISION TREE */
+.dtree{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:2rem;margin:2rem 0;}
+.dtree h3{font-family:var(--font-display);font-size:1.1rem;font-weight:700;margin-bottom:1.25rem;color:var(--cyan);}
+.dtree-row{display:flex;align-items:flex-start;gap:1rem;padding:.75rem 0;border-bottom:1px solid var(--border);}
+.dtree-row:last-child{border-bottom:none;}
+.dtree-q{font-size:.88rem;color:var(--text-muted);flex:1;line-height:1.6;}
+.dtree-a{font-family:var(--font-display);font-size:.82rem;font-weight:600;min-width:140px;text-align:right;}
+
+/* PULL QUOTE */
+.pquote{font-family:var(--font-display);font-size:1.3rem;font-weight:500;color:var(--cyan);text-align:center;padding:2.5rem 2rem;margin:2rem 0;position:relative;line-height:1.5;letter-spacing:-.01em;}
+.pquote::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:40px;height:2px;background:var(--cyan);opacity:.3;}
+
+/* TROUBLESHOOT LIST */
+.tlist{list-style:none;margin:1.5rem 0;}
+.titem{padding:1.2rem;margin-bottom:.75rem;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;}
+.titem-name{font-family:var(--font-display);font-size:.88rem;font-weight:700;color:var(--red);margin-bottom:.25rem;}
+.titem-desc{font-size:.85rem;color:var(--text-muted);margin-bottom:.4rem;line-height:1.6;}
+.titem-fix{font-size:.85rem;color:var(--cyan);font-weight:500;}
+.titem-fix::before{content:'Fix → ';font-family:var(--font-display);font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;}
+
+/* FOOTER */
+.footer{padding:2.5rem 2rem;text-align:center;border-top:1px solid var(--border);}
+.footer p{font-family:var(--font-display);font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  html{font-size:14px;}
+  .hero{padding:5rem 1.25rem 3rem;min-height:80vh;}
+  .container,.wide{padding:0 1.25rem;}
+  .section{padding:3rem 0;}
+  .fmap-grid{grid-template-columns:repeat(2,1fr);}
+  .cards{grid-template-columns:1fr;}
+  .dtree-row{flex-direction:column;gap:.4rem;}
+  .dtree-a{text-align:left;}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">The Toolkit</div>
+    <ul class="nav-links">
+      <li><a href="#subagents">Subagents</a></li>
+      <li><a href="#teams">Teams</a></li>
+      <li><a href="#skills">Skills</a></li>
+      <li><a href="#hooks">Hooks</a></li>
+      <li><a href="#mcp">MCP</a></li>
+      <li><a href="#plugins">Plugins</a></li>
+      <li><a href="#headless">Headless</a></li>
+      <li><a href="#decide">Choose</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div>
+    <div class="hero-tag rv">Companion Guide</div>
+    <h1 class="rv">Extending<br><span class="accent">Claude Code</span></h1>
+    <p class="hero-sub rv">Nine extension points that turn Claude Code from a chat assistant into a fully customizable AI development platform. Here's what each one does, when to use it, and how they connect.</p>
+    <p class="hero-meta rv">Based on official Anthropic docs &middot; Feb 2026</p>
+  </div>
+</header>
+
+<!-- FEATURE MAP -->
+<section class="fmap">
+  <div class="wide">
+    <div class="fmap-label rv">The Extension Landscape</div>
+    <div class="fmap-grid">
+      <a href="#subagents" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--cyan);">&#9881;</div>
+        <div class="fmap-name">Subagents</div>
+        <div class="fmap-desc">Delegate tasks to specialized workers with isolated context</div>
+      </a>
+      <a href="#teams" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--purple);">&#9733;</div>
+        <div class="fmap-name">Agent Teams</div>
+        <div class="fmap-desc">Multi-session coordination with shared tasks and messaging</div>
+      </a>
+      <a href="#skills" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--orange);">&#9889;</div>
+        <div class="fmap-name">Skills</div>
+        <div class="fmap-desc">Reusable prompts and workflows invoked with /name</div>
+      </a>
+      <a href="#hooks" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--yellow);">&#9875;</div>
+        <div class="fmap-name">Hooks</div>
+        <div class="fmap-desc">Deterministic shell commands on lifecycle events</div>
+      </a>
+      <a href="#mcp" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--blue);">&#9741;</div>
+        <div class="fmap-name">MCP Servers</div>
+        <div class="fmap-desc">Connect to Notion, Figma, databases, APIs, and more</div>
+      </a>
+      <a href="#plugins" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--pink);">&#9881;</div>
+        <div class="fmap-name">Plugins</div>
+        <div class="fmap-desc">Bundle skills + agents + hooks + MCP for distribution</div>
+      </a>
+      <a href="#headless" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--cyan);">&#9654;</div>
+        <div class="fmap-name">Headless / SDK</div>
+        <div class="fmap-desc">Run Claude programmatically in scripts and CI/CD</div>
+      </a>
+      <a href="#output" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--yellow);">&#9998;</div>
+        <div class="fmap-name">Output Styles</div>
+        <div class="fmap-desc">Change Claude's personality and response format</div>
+      </a>
+      <a href="#troubleshoot" class="fmap-item rv" style="text-decoration:none;color:inherit;">
+        <div class="fmap-icon" style="color:var(--red);">&#9888;</div>
+        <div class="fmap-name">Troubleshooting</div>
+        <div class="fmap-desc">Common issues and how to fix them</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SUBAGENTS ===== -->
+<section class="section" id="subagents">
+  <div class="container">
+    <div class="stag rv" style="color:var(--cyan);">01 &mdash; Subagents</div>
+    <h2 class="rv">Specialized workers with <span style="color:var(--cyan);">isolated context</span></h2>
+    <p class="section-lead rv">Subagents run in their own context window with a custom prompt, specific tool access, and independent permissions. When they finish, only a summary returns to your main conversation — keeping it clean.</p>
+
+    <div class="content rv">
+      <h3>Built-in Subagents</h3>
+    </div>
+    <table class="ctable rv">
+      <thead><tr><th>Agent</th><th>Model</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Explore</strong></td><td>Haiku (fast)</td><td>Read-only codebase search and analysis. Keeps exploration out of your context.</td></tr>
+        <tr><td><strong>Plan</strong></td><td>Inherits</td><td>Research agent for Plan Mode. Gathers context before presenting a plan.</td></tr>
+        <tr><td><strong>General-purpose</strong></td><td>Inherits</td><td>Complex multi-step tasks needing both exploration and modification.</td></tr>
+      </tbody>
+    </table>
+
+    <div class="content rv">
+      <h3>Create Custom Subagents</h3>
+      <p>Define them as Markdown files in <code>.claude/agents/</code> (project) or <code>~/.claude/agents/</code> (personal). Or use <code>/agents</code> for a guided setup.</p>
+    </div>
+
+    <div class="codeblock rv" data-label="agent definition">
+<span class="cmt">---</span>
+<span class="kw">name:</span> code-reviewer
+<span class="kw">description:</span> <span class="str">Reviews code for quality and best practices</span>
+<span class="kw">tools:</span> Read, Glob, Grep
+<span class="kw">model:</span> sonnet
+<span class="kw">memory:</span> user
+<span class="cmt">---</span>
+
+You are a senior code reviewer. When invoked, analyze code
+and provide actionable feedback on quality and security.</div>
+
+    <div class="content rv">
+      <h3>Key Capabilities</h3>
+      <ul>
+        <li><strong>Tool restrictions</strong> — limit which tools a subagent can use</li>
+        <li><strong>Model selection</strong> — route to Haiku for speed or Opus for depth</li>
+        <li><strong>Persistent memory</strong> — subagents that learn across sessions with <code>memory: user</code></li>
+        <li><strong>Preloaded skills</strong> — inject skill content at startup for domain knowledge</li>
+        <li><strong>Git worktree isolation</strong> — <code>isolation: worktree</code> gives the agent its own copy of the repo</li>
+        <li><strong>Hooks</strong> — validate commands, run linters, or enforce rules per-subagent</li>
+      </ul>
+    </div>
+
+    <div class="callout callout-pm rv">
+      <div class="callout-label">PM Application</div>
+      <p>Create a "data-scientist" subagent that runs SQL queries and summarizes findings, or a "spec-reviewer" that checks PRDs against a template. Subagents are perfect for repetitive analyses that burn through context — the verbose output stays out of your main conversation.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== AGENT TEAMS ===== -->
+<section class="section" id="teams">
+  <div class="container">
+    <div class="stag rv" style="color:var(--purple);">02 &mdash; Agent Teams <span style="font-size:.6rem;color:var(--yellow);margin-left:.5rem;">EXPERIMENTAL</span></div>
+    <h2 class="rv">Multiple Claude instances <span style="color:var(--purple);">working together</span></h2>
+    <p class="section-lead rv">Unlike subagents that report back to one leader, agent teams have shared task lists, direct inter-agent messaging, and independent contexts. Think of it as a team standup, not a delegation.</p>
+
+    <div class="content rv">
+      <h3>How It Works</h3>
+      <p>One session acts as the <strong>team lead</strong>, creating tasks and spawning <strong>teammates</strong>. Each teammate is a full Claude Code session with its own context. They coordinate through a shared task list and can message each other directly.</p>
+    </div>
+
+    <table class="ctable rv">
+      <thead><tr><th></th><th>Subagents</th><th>Agent Teams</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Context</strong></td><td>Own window, results return to caller</td><td>Fully independent windows</td></tr>
+        <tr><td><strong>Communication</strong></td><td>Report back to main agent only</td><td>Teammates message each other</td></tr>
+        <tr><td><strong>Coordination</strong></td><td>Main agent manages all work</td><td>Shared task list, self-coordination</td></tr>
+        <tr><td><strong>Token cost</strong></td><td>Lower — results summarized</td><td>Higher — each is a full instance</td></tr>
+        <tr><td><strong>Best for</strong></td><td>Focused tasks, quick research</td><td>Complex work needing collaboration</td></tr>
+      </tbody>
+    </table>
+
+    <div class="content rv">
+      <h3>Best Use Cases</h3>
+      <ul>
+        <li><strong>Parallel code review</strong> — security, performance, and test coverage reviewed simultaneously</li>
+        <li><strong>Competing hypotheses</strong> — multiple investigators test different theories and debate</li>
+        <li><strong>Cross-layer features</strong> — frontend, backend, and tests each owned by a teammate</li>
+        <li><strong>Research from different angles</strong> — UX, architecture, and devil's advocate in parallel</li>
+      </ul>
+    </div>
+
+    <div class="callout callout-warn rv">
+      <div class="callout-label">Enable First</div>
+      <p>Agent teams are disabled by default. Add <code>"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"</code> to your settings.json <code>env</code> field to enable. Known limitations include no session resumption for in-process teammates and sometimes slow shutdown.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SKILLS ===== -->
+<section class="section" id="skills">
+  <div class="container">
+    <div class="stag rv" style="color:var(--orange);">03 &mdash; Skills</div>
+    <h2 class="rv">Reusable workflows as <span style="color:var(--orange);">/slash commands</span></h2>
+    <p class="section-lead rv">A SKILL.md file with instructions that Claude loads when relevant — or that you invoke directly. Skills are how you teach Claude repeatable processes specific to your work.</p>
+
+    <div class="content rv">
+      <h3>Two Kinds of Skills</h3>
+      <ul>
+        <li><strong>Reference content</strong> — Conventions, patterns, style guides. Claude applies them inline alongside your conversation. <em>Example: API design conventions, code review checklist.</em></li>
+        <li><strong>Task content</strong> — Step-by-step workflows with <code>disable-model-invocation: true</code> so only you trigger them. <em>Example: <code>/deploy</code>, <code>/fix-issue 1234</code>, <code>/write-prd</code>.</em></li>
+      </ul>
+    </div>
+
+    <div class="codeblock rv" data-label="skill.md">
+<span class="cmt">---</span>
+<span class="kw">name:</span> fix-issue
+<span class="kw">description:</span> <span class="str">Fix a GitHub issue end-to-end</span>
+<span class="kw">disable-model-invocation:</span> <span class="str">true</span>
+<span class="cmt">---</span>
+
+Fix GitHub issue <span class="str">$ARGUMENTS</span>:
+1. Use <span class="flag">`gh issue view`</span> to get details
+2. Search codebase for relevant files
+3. Implement the fix
+4. Write and run tests
+5. Create a descriptive commit
+6. Push and create a PR</div>
+
+    <div class="content rv">
+      <h3>Where Skills Live</h3>
+    </div>
+    <table class="ctable rv">
+      <thead><tr><th>Scope</th><th>Path</th><th>Available to</th></tr></thead>
+      <tbody>
+        <tr><td>Personal</td><td><code>~/.claude/skills/&lt;name&gt;/SKILL.md</code></td><td>All your projects</td></tr>
+        <tr><td>Project</td><td><code>.claude/skills/&lt;name&gt;/SKILL.md</code></td><td>This project (team via git)</td></tr>
+        <tr><td>Plugin</td><td><code>&lt;plugin&gt;/skills/&lt;name&gt;/SKILL.md</code></td><td>Where plugin is enabled</td></tr>
+      </tbody>
+    </table>
+
+    <div class="content rv">
+      <h3>Power Features</h3>
+      <ul>
+        <li><strong>Arguments</strong> — <code>$ARGUMENTS</code>, <code>$0</code>, <code>$1</code>, etc. for dynamic input</li>
+        <li><strong>Dynamic context</strong> — <code>!`gh pr diff`</code> runs shell commands before Claude sees the skill</li>
+        <li><strong>Subagent execution</strong> — <code>context: fork</code> runs the skill in an isolated agent</li>
+        <li><strong>Tool restrictions</strong> — <code>allowed-tools: Read, Grep, Glob</code> for safe read-only skills</li>
+        <li><strong>Supporting files</strong> — templates, examples, and scripts alongside SKILL.md</li>
+      </ul>
+    </div>
+
+    <div class="callout callout-pm rv">
+      <div class="callout-label">PM Application</div>
+      <p>This is your power-user move. Create personal skills like <code>/stakeholder-update</code>, <code>/competitive-analysis</code>, <code>/write-prd [feature]</code>, <code>/weekly-metrics</code>. Each encodes your process so Claude follows it exactly every time. Skills are loaded on-demand — they don't bloat your context until invoked.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== HOOKS ===== -->
+<section class="section" id="hooks">
+  <div class="container">
+    <div class="stag rv" style="color:var(--yellow);">04 &mdash; Hooks</div>
+    <h2 class="rv">Deterministic automation at <span style="color:var(--yellow);">every lifecycle point</span></h2>
+    <p class="section-lead rv">Hooks are shell commands that run automatically when Claude does things. Unlike CLAUDE.md instructions (which are advisory), hooks are <strong>guaranteed</strong> to execute. They can block actions, format code, send notifications, and inject context.</p>
+
+    <div class="content rv">
+      <h3>Hook Events</h3>
+    </div>
+    <table class="ctable rv">
+      <thead><tr><th>Event</th><th>When</th><th>Can Block?</th></tr></thead>
+      <tbody>
+        <tr><td><code>SessionStart</code></td><td>Session begins/resumes/compacts</td><td>No</td></tr>
+        <tr><td><code>PreToolUse</code></td><td>Before a tool executes</td><td>Yes (exit 2)</td></tr>
+        <tr><td><code>PostToolUse</code></td><td>After a tool succeeds</td><td>No</td></tr>
+        <tr><td><code>Notification</code></td><td>Claude needs your attention</td><td>No</td></tr>
+        <tr><td><code>Stop</code></td><td>Claude finishes responding</td><td>Yes (keeps working)</td></tr>
+        <tr><td><code>ConfigChange</code></td><td>Settings/skills modified</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+
+    <div class="content rv">
+      <h3>Common Patterns</h3>
+      <ul>
+        <li><strong>Auto-format</strong> — Run Prettier/ESLint after every file edit</li>
+        <li><strong>Block edits</strong> — Protect <code>.env</code>, lockfiles, or <code>.git/</code> from modification</li>
+        <li><strong>Notifications</strong> — Desktop alert when Claude is waiting for input</li>
+        <li><strong>Re-inject context</strong> — Restore critical info after compaction</li>
+        <li><strong>Audit logging</strong> — Track all Bash commands to a log file</li>
+      </ul>
+    </div>
+
+    <div class="content rv">
+      <h3>Three Hook Types</h3>
+      <ul>
+        <li><code>"type": "command"</code> — Run a shell command (most common)</li>
+        <li><code>"type": "prompt"</code> — Ask a Claude model to make a yes/no decision</li>
+        <li><code>"type": "agent"</code> — Spawn a subagent that can read files and run tools to verify conditions</li>
+      </ul>
+    </div>
+
+    <div class="callout callout-tip rv">
+      <div class="callout-label">Quick Start</div>
+      <p>Run <code>/hooks</code> in Claude Code for an interactive setup menu. Or ask Claude: "Write a hook that runs ESLint after every file edit" — it can create hooks for you.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== MCP ===== -->
+<section class="section" id="mcp">
+  <div class="container">
+    <div class="stag rv" style="color:var(--blue);">05 &mdash; MCP Servers</div>
+    <h2 class="rv">Connect to <span style="color:var(--blue);">everything</span></h2>
+    <p class="section-lead rv">MCP (Model Context Protocol) gives Claude access to external tools, databases, and APIs through a standardized integration layer. Hundreds of servers are available.</p>
+
+    <div class="content rv">
+      <h3>What You Can Do</h3>
+      <ul>
+        <li>"Implement the feature described in JIRA issue ENG-4521 and create a PR on GitHub."</li>
+        <li>"Check Sentry for errors related to the new auth flow."</li>
+        <li>"Query our PostgreSQL database for DAU over the last 30 days."</li>
+        <li>"Update the email template based on the Figma designs posted in Slack."</li>
+      </ul>
+    </div>
+
+    <div class="cards rv">
+      <div class="card">
+        <div class="card-icon" style="background:var(--cyan-glow);color:var(--cyan);">H</div>
+        <h4>HTTP (Recommended)</h4>
+        <p><code>claude mcp add --transport http notion https://mcp.notion.com/mcp</code></p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:var(--blue-glow);color:var(--blue);">S</div>
+        <h4>SSE (Deprecated)</h4>
+        <p><code>claude mcp add --transport sse asana https://mcp.asana.com/sse</code></p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:var(--orange-glow);color:var(--orange);">L</div>
+        <h4>Stdio (Local)</h4>
+        <p>Local processes for tools needing system access or custom scripts.</p>
+      </div>
+    </div>
+
+    <div class="content rv">
+      <h3>Scopes</h3>
+    </div>
+    <table class="ctable rv">
+      <thead><tr><th>Scope</th><th>Stored In</th><th>Shared?</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Local</strong> (default)</td><td><code>~/.claude.json</code></td><td>No, your machine only</td></tr>
+        <tr><td><strong>Project</strong></td><td><code>.mcp.json</code> in project root</td><td>Yes, via git</td></tr>
+        <tr><td><strong>User</strong></td><td><code>~/.claude.json</code></td><td>No, all your projects</td></tr>
+      </tbody>
+    </table>
+
+    <div class="content rv">
+      <h3>Key Commands</h3>
+    </div>
+    <div class="codeblock rv" data-label="terminal">
+<span class="cmt"># Add a server</span>
+claude mcp add <span class="flag">--transport</span> http github <span class="str">https://api.githubcopilot.com/mcp/</span>
+
+<span class="cmt"># List all servers</span>
+claude mcp list
+
+<span class="cmt"># Check status in a session</span>
+/mcp
+
+<span class="cmt"># Authenticate with OAuth</span>
+/mcp <span class="cmt"># → Select "Authenticate"</span></div>
+
+    <div class="callout callout-pm rv">
+      <div class="callout-label">PM Application</div>
+      <p>MCP is how Claude becomes your "everything assistant." Connect Notion for specs, GitHub for PRs, Slack for messages, Figma for designs, and a database for metrics. Ask Claude to "create a Notion page summarizing this week's shipped features from GitHub PRs" — it uses MCP to do it all without you switching tools.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PLUGINS ===== -->
+<section class="section" id="plugins">
+  <div class="container">
+    <div class="stag rv" style="color:var(--pink);">06 &mdash; Plugins</div>
+    <h2 class="rv">Shareable extension <span style="color:var(--pink);">bundles</span></h2>
+    <p class="section-lead rv">Plugins package skills, agents, hooks, MCP servers, and LSP servers into a single installable unit. Install from marketplaces or create your own.</p>
+
+    <div class="content rv">
+      <h3>Plugin Structure</h3>
+    </div>
+    <div class="codeblock rv" data-label="directory">
+my-plugin/
+├── .claude-plugin/
+│   └── plugin.json      <span class="cmt"># Manifest (name, version, description)</span>
+├── skills/              <span class="cmt"># Reusable skills</span>
+├── agents/              <span class="cmt"># Custom subagents</span>
+├── hooks/               <span class="cmt"># Event handlers</span>
+├── .mcp.json            <span class="cmt"># MCP server configs</span>
+└── .lsp.json            <span class="cmt"># Language server configs</span></div>
+
+    <div class="content rv">
+      <h3>Key Commands</h3>
+    </div>
+    <div class="codeblock rv" data-label="terminal">
+<span class="cmt"># Browse and install</span>
+/plugin
+
+<span class="cmt"># Install from official marketplace</span>
+/plugin install typescript-lsp@claude-plugins-official
+
+<span class="cmt"># Add a team marketplace</span>
+/plugin marketplace add anthropics/claude-code
+
+<span class="cmt"># Test a local plugin</span>
+claude <span class="flag">--plugin-dir</span> ./my-plugin</div>
+
+    <div class="content rv">
+      <h3>Official Plugin Categories</h3>
+    </div>
+    <div class="cards rv">
+      <div class="card">
+        <div class="card-icon" style="background:var(--cyan-glow);color:var(--cyan);">C</div>
+        <h4>Code Intelligence</h4>
+        <p>LSP plugins for TypeScript, Python, Rust, Go, and more. Gives Claude jump-to-definition and auto error detection.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:var(--blue-glow);color:var(--blue);">E</div>
+        <h4>External Integrations</h4>
+        <p>Pre-configured MCP servers for GitHub, Slack, Notion, Linear, Figma, Sentry, Vercel, Firebase.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:var(--orange-glow);color:var(--orange);">W</div>
+        <h4>Dev Workflows</h4>
+        <p>Git commit helpers, PR review toolkit, Agent SDK dev tools, plugin development kit.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:var(--purple-glow);color:var(--purple);">S</div>
+        <h4>Output Styles</h4>
+        <p>Explanatory mode (teaches as it codes) and Learning mode (gives you TODOs to implement).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== HEADLESS ===== -->
+<section class="section" id="headless">
+  <div class="container">
+    <div class="stag rv" style="color:var(--cyan);">07 &mdash; Headless / Agent SDK</div>
+    <h2 class="rv">Run Claude <span style="color:var(--cyan);">programmatically</span></h2>
+    <p class="section-lead rv">Use <code>claude -p "prompt"</code> to run Claude without an interactive session. Pipe it into scripts, CI/CD, pre-commit hooks, or automated workflows.</p>
+
+    <div class="codeblock rv" data-label="examples">
+<span class="cmt"># One-off query</span>
+claude <span class="flag">-p</span> <span class="str">"Explain what this project does"</span>
+
+<span class="cmt"># Structured JSON output</span>
+claude <span class="flag">-p</span> <span class="str">"List all API endpoints"</span> <span class="flag">--output-format</span> json
+
+<span class="cmt"># Auto-approve specific tools</span>
+claude <span class="flag">-p</span> <span class="str">"Run tests and fix failures"</span> <span class="flag">--allowedTools</span> <span class="str">"Bash,Read,Edit"</span>
+
+<span class="cmt"># Commit automation</span>
+claude <span class="flag">-p</span> <span class="str">"Review staged changes and create a commit"</span> \
+  <span class="flag">--allowedTools</span> <span class="str">"Bash(git diff *),Bash(git commit *)"</span>
+
+<span class="cmt"># Continue a previous session</span>
+claude <span class="flag">-p</span> <span class="str">"Now focus on database queries"</span> <span class="flag">--continue</span>
+
+<span class="cmt"># Custom system prompt for security review</span>
+gh pr diff <span class="str">"$1"</span> | claude <span class="flag">-p</span> \
+  <span class="flag">--append-system-prompt</span> <span class="str">"You are a security engineer."</span> \
+  <span class="flag">--output-format</span> json</div>
+
+    <div class="callout callout-pm rv">
+      <div class="callout-label">PM Application</div>
+      <p>Script recurring tasks: daily metrics summaries, weekly PR digests, automated changelog generation. Create a shell alias like <code>alias weekly-metrics='claude -p "Summarize this week's key metrics from our analytics dashboard" --output-format json'</code>. Pair with cron for hands-free reporting.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== OUTPUT STYLES ===== -->
+<section class="section" id="output">
+  <div class="container">
+    <div class="stag rv" style="color:var(--yellow);">08 &mdash; Output Styles</div>
+    <h2 class="rv">Change how Claude <span style="color:var(--yellow);">responds</span></h2>
+    <p class="section-lead rv">Output styles modify Claude's system prompt to change its personality, tone, and response format. They're always active once selected — unlike skills which are task-specific.</p>
+
+    <div class="content rv">
+      <h3>Built-in Styles</h3>
+      <ul>
+        <li><strong>Default</strong> — Standard software engineering assistant</li>
+        <li><strong>Explanatory</strong> — Shares educational insights between code changes. Helps you understand implementation choices and codebase patterns.</li>
+        <li><strong>Learning</strong> — Collaborative mode where Claude gives you <code>TODO(human)</code> markers to implement yourself. Learn by doing.</li>
+      </ul>
+      <p>Switch with <code>/output-style</code> or <code>/output-style explanatory</code>. You can also create custom styles as Markdown files in <code>~/.claude/output-styles/</code> or <code>.claude/output-styles/</code>.</p>
+    </div>
+
+    <div class="callout callout-tip rv">
+      <div class="callout-label">Key Distinction</div>
+      <p>Output styles replace parts of Claude's system prompt. CLAUDE.md adds to it. Skills load on-demand. If you want Claude to always behave a certain way (tone, format), use an output style. If you want it to know certain facts, use CLAUDE.md. If you want it to do specific tasks, use skills.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== DECISION GUIDE ===== -->
+<section class="section" id="decide" style="background:var(--bg-card);">
+  <div class="container">
+    <div class="stag rv" style="color:var(--cyan);">Choose Your Tool</div>
+    <h2 class="rv">Which extension should I use?</h2>
+    <p class="section-lead rv">Start with your goal and work backward to the right feature.</p>
+
+    <div class="dtree rv">
+      <h3>Decision Matrix</h3>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want Claude to always format code after editing files."</div>
+        <div class="dtree-a" style="color:var(--yellow);">Hook (PostToolUse)</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want Claude to follow our API naming conventions."</div>
+        <div class="dtree-a" style="color:var(--cyan);">CLAUDE.md or Skill</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want a /deploy command that runs a multi-step workflow."</div>
+        <div class="dtree-a" style="color:var(--orange);">Skill</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want Claude to query our Notion workspace."</div>
+        <div class="dtree-a" style="color:var(--blue);">MCP Server</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want research to happen without polluting my context."</div>
+        <div class="dtree-a" style="color:var(--cyan);">Subagent</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want multiple Claude instances collaborating on a task."</div>
+        <div class="dtree-a" style="color:var(--purple);">Agent Team</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want Claude to run in my CI/CD pipeline."</div>
+        <div class="dtree-a" style="color:var(--cyan);">Headless (claude -p)</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want Claude to respond in a teaching style, always."</div>
+        <div class="dtree-a" style="color:var(--yellow);">Output Style</div>
+      </div>
+      <div class="dtree-row">
+        <div class="dtree-q">"I want to share skills + hooks + agents with my team."</div>
+        <div class="dtree-a" style="color:var(--pink);">Plugin</div>
+      </div>
+    </div>
+
+    <div class="pquote rv">
+      Start with standalone configs in <code style="background:transparent;color:var(--cyan);">.claude/</code> for quick iteration.<br>
+      Convert to a plugin when you're ready to share.
+    </div>
+  </div>
+</section>
+
+<!-- ===== TROUBLESHOOTING ===== -->
+<section class="section" id="troubleshoot">
+  <div class="container">
+    <div class="stag rv" style="color:var(--red);">09 &mdash; Troubleshooting</div>
+    <h2 class="rv">Common issues and <span style="color:var(--red);">quick fixes</span></h2>
+
+    <ul class="tlist">
+      <li class="titem rv">
+        <div class="titem-name">Repeated permission prompts</div>
+        <div class="titem-desc">You keep approving the same commands over and over.</div>
+        <div class="titem-fix">Use <code>/permissions</code> to allowlist safe tools, or enable <code>/sandbox</code> for OS-level isolation.</div>
+      </li>
+      <li class="titem rv">
+        <div class="titem-name">Authentication issues</div>
+        <div class="titem-desc">Login fails or session keeps expiring.</div>
+        <div class="titem-fix">Run <code>/logout</code>, restart, and log in again. Nuclear option: <code>rm -rf ~/.config/claude-code/auth.json && claude</code></div>
+      </li>
+      <li class="titem rv">
+        <div class="titem-name">High CPU / memory usage</div>
+        <div class="titem-desc">Claude Code is consuming too many resources.</div>
+        <div class="titem-fix">Use <code>/compact</code> regularly, <code>/clear</code> between tasks. Add build directories to <code>.gitignore</code>.</div>
+      </li>
+      <li class="titem rv">
+        <div class="titem-name">Search/discovery not working</div>
+        <div class="titem-desc">@file mentions, agents, and skills aren't found.</div>
+        <div class="titem-fix">Install system ripgrep (<code>brew install ripgrep</code>) and set <code>USE_BUILTIN_RIPGREP=0</code>.</div>
+      </li>
+      <li class="titem rv">
+        <div class="titem-name">MCP server not connecting</div>
+        <div class="titem-desc">Server shows errors or tools don't appear.</div>
+        <div class="titem-fix">Run <code>/mcp</code> to check status. For auth issues, use <code>/mcp</code> and select "Authenticate." Check the <code>/plugin</code> Errors tab.</div>
+      </li>
+      <li class="titem rv">
+        <div class="titem-name">Hook not firing</div>
+        <div class="titem-desc">Configured a hook but it never runs.</div>
+        <div class="titem-fix">Run <code>/hooks</code> to verify it appears. Check matcher is case-sensitive and matches exact tool name. Use <code>Ctrl+O</code> for verbose output.</div>
+      </li>
+      <li class="titem rv">
+        <div class="titem-name">Plugin command not found</div>
+        <div class="titem-desc">Installed a plugin but skills don't appear.</div>
+        <div class="titem-fix">Plugin skills are namespaced: <code>/plugin-name:skill-name</code>. Try <code>rm -rf ~/.claude/plugins/cache</code> and reinstall.</div>
+      </li>
+    </ul>
+
+    <div class="callout callout-tip rv">
+      <div class="callout-label">Diagnostic Command</div>
+      <p>Run <code>/doctor</code> to check installation, search, MCP servers, settings validity, and plugin/agent loading. It catches most configuration problems automatically.</p>
+    </div>
+
+    <div class="content rv">
+      <h3>Config File Locations</h3>
+    </div>
+    <table class="ctable rv">
+      <thead><tr><th>File</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>~/.claude/settings.json</code></td><td>User settings (permissions, hooks, model overrides)</td></tr>
+        <tr><td><code>.claude/settings.json</code></td><td>Project settings (shared via git)</td></tr>
+        <tr><td><code>.claude/settings.local.json</code></td><td>Local project settings (not committed)</td></tr>
+        <tr><td><code>~/.claude.json</code></td><td>Global state (theme, OAuth, MCP servers)</td></tr>
+        <tr><td><code>.mcp.json</code></td><td>Project MCP servers (shared via git)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <p>Compiled from official Claude Code documentation &middot; Feb 2026</p>
+</footer>
+
+<script>
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('vis'); });
+}, { threshold: 0.06, rootMargin: '0px 0px -30px 0px' });
+document.querySelectorAll('.rv').forEach(el => obs.observe(el));
+</script>
+</body>
+</html>

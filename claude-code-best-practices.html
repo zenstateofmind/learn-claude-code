@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Context Window — A PM's Field Guide to Claude Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #faf8f4;
+  --bg-alt: #f1ece3;
+  --bg-dark: #2d2b27;
+  --text: #2d2b27;
+  --text-muted: #6b6560;
+  --text-light: #9a9490;
+  --accent: #c44b2b;
+  --accent-light: #e8724f;
+  --success: #3d6b5e;
+  --success-light: #e8f0ed;
+  --indigo: #5c6bc0;
+  --indigo-light: #eceef8;
+  --amber: #c49a2b;
+  --amber-light: #faf3e0;
+  --border: #d9d3c8;
+  --shadow: rgba(45,43,39,0.08);
+  --font-display: 'Lora', Georgia, serif;
+  --font-body: 'Barlow', -apple-system, sans-serif;
+  --font-condensed: 'Barlow Condensed', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  scroll-behavior: smooth;
+  font-size: 17px;
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ===== UTILITY ===== */
+.container { max-width: 820px; margin: 0 auto; padding: 0 2rem; }
+.wide-container { max-width: 1080px; margin: 0 auto; padding: 0 2rem; }
+
+/* ===== SCROLL ANIMATIONS ===== */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== NAVIGATION ===== */
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: rgba(250,248,244,0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  transition: transform 0.3s ease;
+}
+.nav-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0.75rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nav-brand {
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+.nav-links {
+  display: flex;
+  gap: 1.5rem;
+  list-style: none;
+}
+.nav-links a {
+  font-family: var(--font-condensed);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--accent); }
+@media (max-width: 700px) {
+  .nav-links { display: none; }
+}
+
+/* ===== HERO ===== */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6rem 2rem 4rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: -10%;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(196,75,43,0.06) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  bottom: -15%;
+  left: -8%;
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(61,107,94,0.05) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.hero-eyebrow {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+  margin-bottom: 1.5rem;
+  position: relative;
+  display: inline-block;
+}
+.hero-eyebrow::before,
+.hero-eyebrow::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 40px;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.4;
+}
+.hero-eyebrow::before { right: calc(100% + 12px); }
+.hero-eyebrow::after { left: calc(100% + 12px); }
+
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 6vw, 4.5rem);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text);
+  margin-bottom: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.hero h1 em {
+  font-style: italic;
+  color: var(--accent);
+}
+.hero-subtitle {
+  font-size: 1.15rem;
+  color: var(--text-muted);
+  max-width: 540px;
+  margin: 0 auto 3rem;
+  font-weight: 300;
+  line-height: 1.8;
+}
+.hero-meta {
+  font-family: var(--font-condensed);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--text-light);
+}
+
+/* ===== CORE INSIGHT BANNER ===== */
+.core-insight {
+  background: var(--bg-dark);
+  color: #faf8f4;
+  padding: 4rem 2rem;
+  text-align: center;
+  position: relative;
+}
+.core-insight::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--amber), var(--success));
+}
+.core-insight-label {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: var(--accent-light);
+  margin-bottom: 1.25rem;
+}
+.core-insight h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  font-weight: 400;
+  line-height: 1.4;
+  max-width: 700px;
+  margin: 0 auto 1.5rem;
+}
+.core-insight p {
+  font-size: 1rem;
+  color: rgba(250,248,244,0.65);
+  max-width: 600px;
+  margin: 0 auto;
+  line-height: 1.8;
+}
+
+/* ===== CONTEXT METER ===== */
+.context-meter {
+  max-width: 500px;
+  margin: 2.5rem auto 0;
+  padding: 1.25rem 1.5rem;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+}
+.meter-label {
+  font-family: var(--font-condensed);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: rgba(250,248,244,0.5);
+  margin-bottom: 0.6rem;
+  display: flex;
+  justify-content: space-between;
+}
+.meter-bar {
+  height: 6px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+.meter-fill {
+  height: 100%;
+  border-radius: 3px;
+  width: 0%;
+  transition: width 2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.meter-fill.animated { width: 78%; }
+.meter-fill.good { background: linear-gradient(90deg, var(--success), #5a9a85); }
+.meter-warn { background: linear-gradient(90deg, var(--amber), #e0b44a) !important; }
+.meter-danger { background: linear-gradient(90deg, var(--accent), #e87050) !important; }
+.meter-caption {
+  font-size: 0.78rem;
+  color: rgba(250,248,244,0.45);
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+/* ===== SECTION ===== */
+.section {
+  padding: 5rem 0;
+}
+.section + .section {
+  border-top: 1px solid var(--border);
+}
+.section-number {
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--indigo);
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.section-number::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.section h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.5vw, 2.4rem);
+  font-weight: 400;
+  line-height: 1.25;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.01em;
+}
+.section-lead {
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  margin-bottom: 2.5rem;
+  max-width: 620px;
+  font-weight: 300;
+  line-height: 1.8;
+}
+
+/* ===== PM CALLOUT ===== */
+.pm-callout {
+  background: var(--amber-light);
+  border-left: 3px solid var(--amber);
+  padding: 1.25rem 1.5rem;
+  margin: 2rem 0;
+  border-radius: 0 6px 6px 0;
+}
+.pm-callout-label {
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--amber);
+  margin-bottom: 0.4rem;
+}
+.pm-callout p {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: #5a4a20;
+}
+
+/* ===== TIP BOX ===== */
+.tip {
+  background: var(--success-light);
+  border-left: 3px solid var(--success);
+  padding: 1.25rem 1.5rem;
+  margin: 2rem 0;
+  border-radius: 0 6px 6px 0;
+}
+.tip-label {
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--success);
+  margin-bottom: 0.4rem;
+}
+.tip p {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: #2a4a40;
+}
+
+/* ===== PULL QUOTE ===== */
+.pull-quote {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-style: italic;
+  color: var(--accent);
+  text-align: center;
+  padding: 2.5rem 2rem;
+  margin: 3rem 0;
+  position: relative;
+  line-height: 1.5;
+}
+.pull-quote::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 50px;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0.3;
+}
+
+/* ===== COMPARISON TABLE ===== */
+.comparison {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 2rem 0;
+  font-size: 0.92rem;
+}
+.comparison thead th {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 2px solid var(--text);
+  color: var(--text-muted);
+}
+.comparison thead th:first-child { width: 200px; }
+.comparison tbody td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.6;
+}
+.comparison .label-before {
+  color: var(--text-light);
+  font-style: italic;
+}
+.comparison .label-after {
+  color: var(--text);
+}
+
+/* ===== WORKFLOW STEPS ===== */
+.workflow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0;
+}
+.workflow-step {
+  padding: 1.5rem;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  position: relative;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.workflow-step:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+.workflow-step-num {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--indigo);
+  opacity: 0.2;
+  position: absolute;
+  top: 0.75rem;
+  right: 1rem;
+}
+.workflow-step h4 {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--indigo);
+  margin-bottom: 0.5rem;
+}
+.workflow-step p {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+/* ===== CODE BLOCK ===== */
+.code-block {
+  background: #2a2825;
+  color: #e8e0d4;
+  padding: 1.25rem 1.5rem;
+  border-radius: 6px;
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.7;
+  position: relative;
+}
+.code-block::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  font-family: var(--font-condensed);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(232,224,212,0.3);
+}
+.code-block .comment { color: #7a7570; }
+.code-block .string { color: #a3c47a; }
+.code-block .keyword { color: #e8a838; }
+.code-block .flag { color: #7aafc4; }
+
+/* ===== FEATURE GRID ===== */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+  margin: 2rem 0;
+}
+.feature-card {
+  padding: 1.5rem;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.feature-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+.feature-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  margin-bottom: 1rem;
+  font-weight: 700;
+}
+.feature-card h4 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 500;
+  margin-bottom: 0.4rem;
+}
+.feature-card p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+/* ===== ANTI-PATTERNS ===== */
+.anti-patterns {
+  list-style: none;
+  margin: 2rem 0;
+}
+.anti-pattern {
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+}
+.anti-pattern-name {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--accent);
+  margin-bottom: 0.3rem;
+}
+.anti-pattern-desc {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+  line-height: 1.6;
+}
+.anti-pattern-fix {
+  font-size: 0.88rem;
+  color: var(--success);
+  font-weight: 500;
+}
+.anti-pattern-fix::before {
+  content: 'Fix → ';
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ===== KEY COMMANDS TABLE ===== */
+.commands-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 2rem 0;
+}
+.commands-table th {
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 0.65rem 1rem;
+  text-align: left;
+  border-bottom: 2px solid var(--text);
+  color: var(--text-muted);
+}
+.commands-table td {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.commands-table code {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  background: var(--bg-alt);
+  padding: 0.15em 0.4em;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+/* ===== INLINE CODE ===== */
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--bg-alt);
+  padding: 0.15em 0.35em;
+  border-radius: 3px;
+}
+
+/* ===== PARAGRAPH / LISTS ===== */
+.content p {
+  margin-bottom: 1.25rem;
+}
+.content ul, .content ol {
+  margin-bottom: 1.25rem;
+  padding-left: 1.5rem;
+}
+.content li {
+  margin-bottom: 0.5rem;
+  line-height: 1.7;
+}
+.content li::marker {
+  color: var(--text-light);
+}
+.content strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ===== DIVIDER ===== */
+.divider {
+  border: none;
+  height: 1px;
+  background: var(--border);
+  margin: 3rem 0;
+}
+
+/* ===== FOOTER ===== */
+.footer {
+  padding: 3rem 2rem;
+  text-align: center;
+  border-top: 1px solid var(--border);
+}
+.footer p {
+  font-family: var(--font-condensed);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--text-light);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 600px) {
+  html { font-size: 15px; }
+  .hero { padding: 5rem 1.5rem 3rem; min-height: 85vh; }
+  .container, .wide-container { padding: 0 1.25rem; }
+  .section { padding: 3rem 0; }
+  .workflow { grid-template-columns: 1fr; }
+  .feature-grid { grid-template-columns: 1fr; }
+  .comparison { font-size: 0.82rem; }
+  .comparison thead th:first-child { width: 120px; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">The Context Window</div>
+    <ul class="nav-links">
+      <li><a href="#verify">Verify</a></li>
+      <li><a href="#workflow">Workflow</a></li>
+      <li><a href="#prompts">Prompts</a></li>
+      <li><a href="#environment">Environment</a></li>
+      <li><a href="#sessions">Sessions</a></li>
+      <li><a href="#scale">Scale</a></li>
+      <li><a href="#pitfalls">Pitfalls</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div>
+    <div class="hero-eyebrow reveal">A PM's Field Guide</div>
+    <h1 class="reveal">Mastering<br><em>The Context Window</em></h1>
+    <p class="hero-subtitle reveal">
+      Everything you need to know about getting the most from Claude Code — distilled for a product manager who lives in it every day.
+    </p>
+    <p class="hero-meta reveal">Based on Anthropic's official best practices &middot; Feb 2026</p>
+  </div>
+</header>
+
+<!-- CORE INSIGHT -->
+<section class="core-insight">
+  <div class="container">
+    <div class="core-insight-label reveal">The One Thing That Explains Everything</div>
+    <h2 class="reveal">Claude's context window fills up fast,<br>and performance degrades as it fills.</h2>
+    <p class="reveal">
+      Every file Claude reads, every command output, every message in your conversation takes up space. When the window gets full, Claude starts "forgetting" earlier instructions and making more mistakes. <strong style="color:#faf8f4">Nearly every best practice below is about managing this single constraint.</strong>
+    </p>
+    <div class="context-meter reveal">
+      <div class="meter-label">
+        <span>Context Usage</span>
+        <span id="meter-pct">0%</span>
+      </div>
+      <div class="meter-bar">
+        <div class="meter-fill good" id="meter-fill"></div>
+      </div>
+      <div class="meter-caption">When this gets high, Claude's accuracy drops. Your job: keep it lean.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 1: VERIFICATION ===== -->
+<section class="section" id="verify">
+  <div class="container">
+    <div class="section-number reveal">Principle 01</div>
+    <h2 class="reveal">Give Claude a way to verify its own work</h2>
+    <p class="section-lead reveal">
+      This is the single highest-leverage thing you can do. Without verification, <em>you</em> become the only feedback loop — and every mistake requires your attention.
+    </p>
+
+    <div class="content reveal">
+      <p>Claude performs dramatically better when it can check itself: run tests, compare screenshots, validate outputs. Without clear success criteria, it might produce something that looks right but doesn't actually work.</p>
+    </div>
+
+    <table class="comparison reveal">
+      <thead>
+        <tr>
+          <th>Strategy</th>
+          <th>Vague prompt</th>
+          <th>Verifiable prompt</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Provide criteria</strong></td>
+          <td class="label-before">"Implement email validation"</td>
+          <td class="label-after">"Write validateEmail. Test cases: user@example.com → true, invalid → false. Run the tests after."</td>
+        </tr>
+        <tr>
+          <td><strong>Visual check</strong></td>
+          <td class="label-before">"Make the dashboard look better"</td>
+          <td class="label-after">"[screenshot] Implement this design. Take a screenshot of the result and compare. List differences and fix them."</td>
+        </tr>
+        <tr>
+          <td><strong>Root cause</strong></td>
+          <td class="label-before">"The build is failing"</td>
+          <td class="label-after">"Build fails with [error]. Fix it and verify the build succeeds. Address root cause, don't suppress the error."</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>When you ask Claude to draft a PRD, generate SQL for an analysis, or write a stakeholder email — give it something to check against. Paste a previous good example, specify the exact sections you need, or ask it to verify facts against a doc you provide. "Write a PRD for feature X following the format in @templates/prd-template.md" is dramatically better than "Write a PRD for feature X."</p>
+    </div>
+
+    <div class="tip reveal">
+      <div class="tip-label">Key Takeaway</div>
+      <p>Your verification can be a test suite, a linter, a bash command, a screenshot comparison, or even "compare your output to this example." Invest in making verification rock-solid — it's the difference between Claude as an assistant and Claude as an autonomous worker.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 2: EXPLORE → PLAN → CODE ===== -->
+<section class="section" id="workflow">
+  <div class="container">
+    <div class="section-number reveal">Principle 02</div>
+    <h2 class="reveal">Explore first, then plan, then execute</h2>
+    <p class="section-lead reveal">
+      Letting Claude jump straight to doing things can solve the wrong problem. Separate research from action.
+    </p>
+
+    <div class="workflow reveal">
+      <div class="workflow-step">
+        <div class="workflow-step-num">1</div>
+        <h4>Explore</h4>
+        <p>Enter <strong>Plan Mode</strong>. Claude reads and answers questions without making changes. Understand the landscape first.</p>
+      </div>
+      <div class="workflow-step">
+        <div class="workflow-step-num">2</div>
+        <h4>Plan</h4>
+        <p>Ask Claude to create a detailed plan. Press <code>Ctrl+G</code> to edit the plan directly before proceeding.</p>
+      </div>
+      <div class="workflow-step">
+        <div class="workflow-step-num">3</div>
+        <h4>Implement</h4>
+        <p>Switch to Normal Mode. Claude executes against the plan, verifying as it goes.</p>
+      </div>
+      <div class="workflow-step">
+        <div class="workflow-step-num">4</div>
+        <h4>Commit</h4>
+        <p>Ask Claude to commit with a descriptive message and open a PR.</p>
+      </div>
+    </div>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>This maps perfectly to how you'd scope a feature. When asking Claude to build something — even a data analysis or a doc — start in Plan Mode: "Read the codebase / data / doc and tell me what you find." Then: "Create a plan for how you'd approach this." Only then: "Execute." For quick tasks (rename a variable, fix a typo), skip straight to execution. Planning is for when <strong>you're uncertain about the approach or scope</strong>.</p>
+    </div>
+
+    <div class="content reveal">
+      <p><strong>When to skip planning:</strong> If you could describe the diff in one sentence, just do it. Planning has overhead. Use it when you're uncertain, when changes span multiple files, or when you're unfamiliar with the code.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 3: SPECIFIC PROMPTS ===== -->
+<section class="section" id="prompts">
+  <div class="container">
+    <div class="section-number reveal">Principle 03</div>
+    <h2 class="reveal">Be specific — or be deliberately vague</h2>
+    <p class="section-lead reveal">
+      Claude can infer intent, but it can't read your mind. Reference specific files, constraints, and examples — or go vague on purpose when exploring.
+    </p>
+
+    <table class="comparison reveal">
+      <thead>
+        <tr>
+          <th>Strategy</th>
+          <th>Before</th>
+          <th>After</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Scope it</strong></td>
+          <td class="label-before">"Add tests for foo.py"</td>
+          <td class="label-after">"Write a test for foo.py covering the edge case where the user is logged out. Avoid mocks."</td>
+        </tr>
+        <tr>
+          <td><strong>Point to sources</strong></td>
+          <td class="label-before">"Why is this API weird?"</td>
+          <td class="label-after">"Look through ExecutionFactory's git history and summarize how its API evolved."</td>
+        </tr>
+        <tr>
+          <td><strong>Reference patterns</strong></td>
+          <td class="label-before">"Add a calendar widget"</td>
+          <td class="label-after">"Look at how existing widgets work. HotDogWidget.php is a good example. Follow that pattern."</td>
+        </tr>
+        <tr>
+          <td><strong>Describe symptoms</strong></td>
+          <td class="label-before">"Fix the login bug"</td>
+          <td class="label-after">"Users report login fails after session timeout. Check auth flow in src/auth/. Write a failing test first."</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="pull-quote reveal">
+      Vague prompts can be useful when you're exploring.<br>
+      "What would you improve in this file?" can surface things you wouldn't have asked about.
+    </div>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.3rem;margin-bottom:1rem;">Ways to provide rich context</h3>
+      <ul>
+        <li><strong>Use <code>@</code> to reference files</strong> — Claude reads the file before responding</li>
+        <li><strong>Paste images directly</strong> — drag screenshots or mockups into the prompt</li>
+        <li><strong>Give URLs</strong> — for docs and API references. Use <code>/permissions</code> to allowlist domains</li>
+        <li><strong>Pipe data in</strong> — <code>cat error.log | claude</code> sends file contents directly</li>
+        <li><strong>Let Claude fetch</strong> — tell it to pull context itself using bash, MCP tools, or file reads</li>
+      </ul>
+    </div>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>When writing specs, analyses, or emails — paste examples of good output. "Write a launch email like this one: [example]" outperforms "Write a launch email." Similarly, when asking for data analysis: "Query the events table. Here's the schema: @schema.sql. I need DAU for the last 30 days broken down by platform." Context is king — you already know this.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 4: ENVIRONMENT ===== -->
+<section class="section" id="environment">
+  <div class="container">
+    <div class="section-number reveal">Principle 04</div>
+    <h2 class="reveal">Configure your environment once, benefit forever</h2>
+    <p class="section-lead reveal">
+      A few one-time setup steps compound across every session. This is the infrastructure layer.
+    </p>
+
+    <div class="feature-grid reveal">
+      <div class="feature-card">
+        <div class="feature-card-icon" style="background:rgba(196,75,43,0.1);color:var(--accent);">M</div>
+        <h4>CLAUDE.md</h4>
+        <p>Project instructions loaded every session. Run <code>/init</code> to generate a starter. Keep it under ~200 lines — bloated files get ignored.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-icon" style="background:rgba(92,107,192,0.1);color:var(--indigo);">P</div>
+        <h4>Permissions</h4>
+        <p>Use <code>/permissions</code> to allowlist safe commands. Or enable <code>/sandbox</code> for OS-level isolation with more autonomy.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-icon" style="background:rgba(61,107,94,0.1);color:var(--success);">C</div>
+        <h4>CLI Tools</h4>
+        <p>Install <code>gh</code>, <code>aws</code>, <code>gcloud</code>, etc. They're the most context-efficient way to interact with external services.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-icon" style="background:rgba(196,154,43,0.1);color:var(--amber);">M</div>
+        <h4>MCP Servers</h4>
+        <p>Connect Notion, Figma, databases, and more. Run <code>claude mcp add</code> to connect external tools.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-icon" style="background:rgba(196,75,43,0.1);color:var(--accent);">H</div>
+        <h4>Hooks</h4>
+        <p>Shell commands that run automatically (e.g., "lint after every edit"). Unlike CLAUDE.md, hooks are <strong>deterministic</strong> — they always run.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-icon" style="background:rgba(92,107,192,0.1);color:var(--indigo);">S</div>
+        <h4>Skills</h4>
+        <p>Reusable workflows in <code>.claude/skills/</code>. Invoked with <code>/skill-name</code>. Perfect for repeatable processes like filing bugs or writing PRDs.</p>
+      </div>
+    </div>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.3rem;margin:2rem 0 1rem;">Writing an effective CLAUDE.md</h3>
+      <table class="comparison">
+        <thead>
+          <tr><th>Include</th><th>Exclude</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Commands Claude can't guess</td>
+            <td>Anything Claude can figure out from code</td>
+          </tr>
+          <tr>
+            <td>Style rules that differ from defaults</td>
+            <td>Standard language conventions</td>
+          </tr>
+          <tr>
+            <td>Testing instructions and runners</td>
+            <td>Detailed API docs (link instead)</td>
+          </tr>
+          <tr>
+            <td>Repo etiquette (branch naming, PRs)</td>
+            <td>Info that changes frequently</td>
+          </tr>
+          <tr>
+            <td>Architectural decisions</td>
+            <td>Long explanations or tutorials</td>
+          </tr>
+          <tr>
+            <td>Dev environment quirks</td>
+            <td>File-by-file descriptions</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tip reveal">
+      <div class="tip-label">Pro Tip</div>
+      <p>CLAUDE.md supports <code>@path/to/file</code> imports. You can reference your README, package.json, or other docs instead of duplicating content. Treat CLAUDE.md like code — check it into git, prune it regularly, and test whether Claude's behavior actually changes when you update it.</p>
+    </div>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>Your global <code>~/.claude/CLAUDE.md</code> is your personal operating system for Claude. You already have one — it tells Claude about your role, your working style, your preferences. Layer project-level CLAUDE.md files on top for specific repos. For PM tasks, consider creating a <strong>skill</strong> for repeatable workflows: <code>/write-prd</code>, <code>/stakeholder-update</code>, <code>/competitive-analysis</code>. Skills are loaded on-demand, so they don't bloat every conversation.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 5: COMMUNICATION ===== -->
+<section class="section" id="communication">
+  <div class="container">
+    <div class="section-number reveal">Principle 05</div>
+    <h2 class="reveal">Communicate like you would with a senior engineer</h2>
+    <p class="section-lead reveal">
+      Claude Code is an agentic environment. It reads files, runs commands, explores autonomously. Talk to it like a colleague, not a search engine.
+    </p>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:1rem;">Ask codebase questions directly</h3>
+      <ul>
+        <li>How does logging work?</li>
+        <li>How do I make a new API endpoint?</li>
+        <li>What edge cases does <code>CustomerOnboardingFlowImpl</code> handle?</li>
+        <li>Why does this code call <code>foo()</code> instead of <code>bar()</code> on line 333?</li>
+      </ul>
+      <p>No special prompting required. Ask questions directly — it's an effective onboarding workflow for any new codebase or project.</p>
+    </div>
+
+    <div class="pull-quote reveal">
+      For larger features, have Claude interview <em>you</em> first.<br>
+      Start minimal, then ask Claude to dig into the hard parts you haven't considered.
+    </div>
+
+    <div class="code-block reveal" data-lang="prompt">
+<span class="string">I want to build [brief description]. Interview me in detail
+using the AskUserQuestion tool.</span>
+
+<span class="comment">Ask about technical implementation, UI/UX, edge cases,
+concerns, and tradeoffs. Don't ask obvious questions,
+dig into the hard parts I might not have considered.</span>
+
+<span class="keyword">Keep interviewing until we've covered everything,
+then write a complete spec to SPEC.md.</span></div>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>This "interview me" pattern is gold for PM work. When you have a fuzzy feature idea, don't try to write a perfect prompt — instead, ask Claude to <strong>interview you about it</strong>. It'll ask about edge cases, user segments, success metrics, and tradeoffs you might not have considered. Then it writes the spec. This is literally the product discovery process, but with a tireless thought partner who won't let you hand-wave past the hard parts.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 6: SESSION MANAGEMENT ===== -->
+<section class="section" id="sessions">
+  <div class="container">
+    <div class="section-number reveal">Principle 06</div>
+    <h2 class="reveal">Manage your sessions like a resource</h2>
+    <p class="section-lead reveal">
+      Context is your most valuable and finite resource. Manage it aggressively.
+    </p>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:1rem;">Course-correct early</h3>
+    </div>
+
+    <table class="commands-table reveal">
+      <thead>
+        <tr><th>Action</th><th>How</th><th>When to use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Stop mid-action</strong></td>
+          <td><code>Esc</code></td>
+          <td>You see Claude going the wrong direction</td>
+        </tr>
+        <tr>
+          <td><strong>Rewind</strong></td>
+          <td><code>Esc + Esc</code> or <code>/rewind</code></td>
+          <td>Restore conversation and code to a previous checkpoint</td>
+        </tr>
+        <tr>
+          <td><strong>Undo</strong></td>
+          <td>"Undo that"</td>
+          <td>Quick reversal of last changes</td>
+        </tr>
+        <tr>
+          <td><strong>Clear context</strong></td>
+          <td><code>/clear</code></td>
+          <td>Between unrelated tasks — <strong>use this often</strong></td>
+        </tr>
+        <tr>
+          <td><strong>Compact</strong></td>
+          <td><code>/compact</code></td>
+          <td>Summarize context mid-task to free space</td>
+        </tr>
+        <tr>
+          <td><strong>Resume</strong></td>
+          <td><code>claude --continue</code></td>
+          <td>Pick up where you left off in a previous session</td>
+        </tr>
+        <tr>
+          <td><strong>Browse sessions</strong></td>
+          <td><code>claude --resume</code></td>
+          <td>Choose from recent conversations</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="tip reveal">
+      <div class="tip-label">The Two-Strike Rule</div>
+      <p>If you've corrected Claude more than twice on the same issue, the context is cluttered with failed approaches. Run <code>/clear</code> and start fresh with a better prompt that incorporates what you learned. A clean session with a good prompt almost always outperforms a long, correction-laden one.</p>
+    </div>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:2rem 0 1rem;">Use subagents to protect your context</h3>
+      <p>When Claude researches a codebase, it reads lots of files — all of which consume your context. <strong>Subagents run in separate context windows</strong> and report back summaries. This is one of the most powerful tools available.</p>
+    </div>
+
+    <div class="code-block reveal" data-lang="prompt">
+<span class="string">Use subagents to investigate how our auth system handles
+token refresh, and whether we have existing OAuth utilities
+I should reuse.</span>
+
+<span class="comment">// The subagent explores, reads files, and reports back
+// without cluttering your main conversation.</span></div>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>Think of <code>/clear</code> as "closing a browser tab." When you switch from writing a spec to analyzing data to drafting an email, clear between each task. Use <code>/rename</code> to name sessions like branches: "Q1-metrics-analysis", "oauth-prd-draft", "onboarding-redesign." You can come back to any of them with <code>claude --resume</code>. Treat sessions as persistent workstreams, not throwaway chats.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRINCIPLE 7: SCALE ===== -->
+<section class="section" id="scale">
+  <div class="container">
+    <div class="section-number reveal">Principle 07</div>
+    <h2 class="reveal">Automate and scale horizontally</h2>
+    <p class="section-lead reveal">
+      Once you're effective with one Claude, multiply your output with parallel sessions, headless mode, and fan-out patterns.
+    </p>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:1rem;">Headless mode</h3>
+      <p>Run Claude without an interactive session using <code>claude -p "prompt"</code>. This is how you integrate Claude into scripts, CI pipelines, and automated workflows.</p>
+    </div>
+
+    <div class="code-block reveal" data-lang="bash">
+<span class="comment"># One-off query</span>
+claude <span class="flag">-p</span> <span class="string">"Explain what this project does"</span>
+
+<span class="comment"># Structured output for scripts</span>
+claude <span class="flag">-p</span> <span class="string">"List all API endpoints"</span> <span class="flag">--output-format</span> json
+
+<span class="comment"># Fan out across files</span>
+<span class="keyword">for</span> file <span class="keyword">in</span> $(cat files.txt); <span class="keyword">do</span>
+  claude <span class="flag">-p</span> <span class="string">"Migrate $file from React to Vue"</span> \
+    <span class="flag">--allowedTools</span> <span class="string">"Edit,Bash(git commit *)"</span>
+<span class="keyword">done</span></div>
+
+    <div class="content reveal">
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:2rem 0 1rem;">Parallel sessions</h3>
+      <p>Run multiple Claude sessions simultaneously for different tasks. A fresh context is also great for <strong>review</strong> — Claude in Session B won't be biased toward code it just wrote in Session A.</p>
+    </div>
+
+    <table class="comparison reveal">
+      <thead><tr><th>Session A (Writer)</th><th>Session B (Reviewer)</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>"Implement a rate limiter for our API endpoints"</td>
+          <td><em>— waits —</em></td>
+        </tr>
+        <tr>
+          <td><em>— waits —</em></td>
+          <td>"Review the rate limiter in @src/middleware/rateLimiter.ts. Look for edge cases and race conditions."</td>
+        </tr>
+        <tr>
+          <td>"Here's the review feedback: [paste]. Address these issues."</td>
+          <td><em>— done —</em></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="pm-callout reveal">
+      <div class="pm-callout-label">For Your PM Workflow</div>
+      <p>Headless mode is underrated for PM tasks. You can script recurring analyses: <code>claude -p "Summarize the key metrics changes from this week's data" --output-format json</code>. Pair it with cron or a shell alias for things you do daily. The Writer/Reviewer pattern also works for docs — have one session draft a spec and another session review it for gaps.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== ANTI-PATTERNS ===== -->
+<section class="section" id="pitfalls" style="background:var(--bg-alt);">
+  <div class="container">
+    <div class="section-number reveal">Watch Out</div>
+    <h2 class="reveal">Five failure patterns to avoid</h2>
+    <p class="section-lead reveal">Recognizing these early will save you significant time and frustration.</p>
+
+    <ul class="anti-patterns">
+      <li class="anti-pattern reveal">
+        <div class="anti-pattern-name">The Kitchen Sink Session</div>
+        <div class="anti-pattern-desc">You start with one task, ask something unrelated, go back to the first task. Context fills with irrelevant noise.</div>
+        <div class="anti-pattern-fix">Use <code>/clear</code> between unrelated tasks. Always.</div>
+      </li>
+      <li class="anti-pattern reveal">
+        <div class="anti-pattern-name">The Correction Spiral</div>
+        <div class="anti-pattern-desc">Claude does it wrong, you correct, still wrong, correct again. Context is polluted with failed approaches, making it harder to get right.</div>
+        <div class="anti-pattern-fix">After two failed corrections, <code>/clear</code> and write a better initial prompt with what you learned.</div>
+      </li>
+      <li class="anti-pattern reveal">
+        <div class="anti-pattern-name">The Over-Specified CLAUDE.md</div>
+        <div class="anti-pattern-desc">Your CLAUDE.md is so long that important rules get lost in the noise. Claude ignores half of it.</div>
+        <div class="anti-pattern-fix">Ruthlessly prune. For each line ask: "Would removing this cause mistakes?" If not, cut it.</div>
+      </li>
+      <li class="anti-pattern reveal">
+        <div class="anti-pattern-name">The Trust-Then-Verify Gap</div>
+        <div class="anti-pattern-desc">Claude produces plausible-looking output that doesn't handle edge cases. You ship it without checking.</div>
+        <div class="anti-pattern-fix">Always provide verification criteria. If you can't verify it, don't ship it.</div>
+      </li>
+      <li class="anti-pattern reveal">
+        <div class="anti-pattern-name">The Infinite Exploration</div>
+        <div class="anti-pattern-desc">You ask Claude to "investigate" without scoping it. Claude reads hundreds of files, burning through context.</div>
+        <div class="anti-pattern-fix">Scope investigations narrowly, or use subagents so exploration doesn't consume your main context.</div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===== QUICK REFERENCE ===== -->
+<section class="section" id="reference">
+  <div class="container">
+    <div class="section-number reveal">Quick Reference</div>
+    <h2 class="reveal">Commands you'll actually use</h2>
+
+    <table class="commands-table reveal">
+      <thead>
+        <tr><th>Command</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>claude</code></td><td>Start an interactive session</td></tr>
+        <tr><td><code>claude "prompt"</code></td><td>Start a session with an initial message</td></tr>
+        <tr><td><code>claude -p "prompt"</code></td><td>Headless mode — no interactive UI, outputs result</td></tr>
+        <tr><td><code>claude --continue</code></td><td>Resume most recent conversation</td></tr>
+        <tr><td><code>claude --resume</code></td><td>Pick from recent sessions</td></tr>
+        <tr><td><code>/init</code></td><td>Generate a CLAUDE.md for the current project</td></tr>
+        <tr><td><code>/clear</code></td><td>Reset context between tasks</td></tr>
+        <tr><td><code>/compact</code></td><td>Compress conversation to save context space</td></tr>
+        <tr><td><code>/cost</code></td><td>Show token usage and cost for this session</td></tr>
+        <tr><td><code>/permissions</code></td><td>Manage allowed tools and domains</td></tr>
+        <tr><td><code>/sandbox</code></td><td>Enable OS-level isolation for safer autonomy</td></tr>
+        <tr><td><code>/hooks</code></td><td>Configure event-driven shell commands</td></tr>
+        <tr><td><code>/rename</code></td><td>Name the current session for later recall</td></tr>
+        <tr><td><code>/rewind</code></td><td>Restore to a previous checkpoint</td></tr>
+        <tr><td><code>Esc</code></td><td>Stop Claude mid-action</td></tr>
+        <tr><td><code>Esc + Esc</code></td><td>Open rewind/checkpoint menu</td></tr>
+        <tr><td><code>Ctrl+G</code></td><td>Open plan in your text editor for direct editing</td></tr>
+      </tbody>
+    </table>
+
+    <div class="content reveal" style="margin-top:2.5rem;">
+      <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:1rem;">Configuration files</h3>
+    </div>
+
+    <table class="commands-table reveal">
+      <thead>
+        <tr><th>File</th><th>Scope</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>~/.claude/CLAUDE.md</code></td><td>Global</td><td>Your personal instructions for all projects</td></tr>
+        <tr><td><code>./CLAUDE.md</code></td><td>Project</td><td>Project instructions, shared via git</td></tr>
+        <tr><td><code>./.claude/CLAUDE.md</code></td><td>Project (local)</td><td>Personal overrides, gitignored</td></tr>
+        <tr><td><code>~/.claude/settings.json</code></td><td>Global</td><td>Permissions, MCP servers, hooks</td></tr>
+        <tr><td><code>./.claude/settings.json</code></td><td>Project</td><td>Project-level settings</td></tr>
+        <tr><td><code>.claude/skills/*/SKILL.md</code></td><td>Project</td><td>Reusable slash-command workflows</td></tr>
+        <tr><td><code>.claude/agents/*.md</code></td><td>Project</td><td>Custom subagent definitions</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== CLOSING ===== -->
+<section class="section">
+  <div class="container" style="text-align:center;">
+    <div class="pull-quote reveal" style="margin:0;">
+      Pay attention to what works. When Claude produces great output, notice what you did — the prompt structure, the context you provided, the mode you were in.<br><br>
+      Over time, you'll develop intuition that no guide can capture.
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <p>Based on Anthropic's official Claude Code best practices &middot; Compiled Feb 2026</p>
+</footer>
+
+<script>
+// Scroll reveal
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// Context meter animation
+const meterObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const fill = document.getElementById('meter-fill');
+      const pct = document.getElementById('meter-pct');
+      fill.classList.add('animated');
+      let current = 0;
+      const target = 78;
+      const interval = setInterval(() => {
+        current += 1;
+        pct.textContent = current + '%';
+        if (current <= 40) {
+          fill.className = 'meter-fill good animated';
+        } else if (current <= 65) {
+          fill.className = 'meter-fill animated';
+          fill.style.background = 'linear-gradient(90deg, #3d6b5e, #c49a2b)';
+        } else {
+          fill.className = 'meter-fill animated';
+          fill.style.background = 'linear-gradient(90deg, #c49a2b, #c44b2b)';
+        }
+        if (current >= target) clearInterval(interval);
+      }, 25);
+      meterObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.5 });
+
+const meterEl = document.querySelector('.context-meter');
+if (meterEl) meterObserver.observe(meterEl);
+</script>
+
+</body>
+</html>
